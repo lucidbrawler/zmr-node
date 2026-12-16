@@ -1,0 +1,118 @@
+#!/bin/bash
+# Opens the ZMR node window. The programs are inside this app.
+# The chain is stored on this computer, under the home folder.
+set -euo pipefail
+
+APPDIR="${APPDIR:-$(cd "$(dirname "$(readlink -f "$0")")" && pwd)}"
+URL="http://127.0.0.1:4373/"
+export PATH="/usr/local/bin:/usr/bin:/bin:${PATH:-}"
+
+if [[ -n "${XDG_DATA_HOME:-}" ]]; then
+  FRESH="${XDG_DATA_HOME}/zmr-node"
+else
+  FRESH="${HOME}/.local/share/zmr-node"
+fi
+# The AppImage mount disappears when the window closes. Keep the programs
+# on disk so Start node still works after that.
+INSTALL="$FRESH/app"
+if [[ ! -x "$INSTALL/vendor/zecnerod" || "$APPDIR/dist/server/entry.mjs" -nt "$INSTALL/dist/server/entry.mjs" ]]; then
+  rm -rf "$INSTALL"
+  mkdir -p "$INSTALL"
+  cp -a "$APPDIR/bin" "$APPDIR/vendor" "$APPDIR/config" "$APPDIR/dist" "$APPDIR/node_modules" "$APPDIR/package.json" "$INSTALL/"
+fi
+# A checkout that already has a chain keeps that chain.
+LEGACY="${HOME}/webdev/zmr-console"
+if [[ ! -d "$FRESH/data" && ! -f "$FRESH/config/zecnerod.toml" && -f "$LEGACY/config/zecnerod.toml" ]]; then
+  DATA="$LEGACY"
+else
+  DATA="$FRESH"
+fi
+export ZMR_APP="$INSTALL"
+export ZMR_DATA="$DATA"
+ENTRY="$INSTALL/dist/server/entry.mjs"
+NODE="$INSTALL/bin/node"
+
+listening() {
+  if command -v ss >/dev/null 2>&1; then
+    ss -Hltn '( sport = :4373 )' | grep -q . && return 0
+    return 1
+  fi
+  (echo >/dev/tcp/127.0.0.1/4373) >/dev/null 2>&1
+}
+
+panel_pid() {
+  if ! command -v ss >/dev/null 2>&1; then
+    return 0
+  fi
+  ss -Hltnp '( sport = :4373 )' | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -1
+}
+
+seed_config() {
+  "$NODE" -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const app = process.env.ZMR_APP;
+    const root = process.env.ZMR_DATA;
+    const data = path.join(root, "data");
+    fs.mkdirSync(path.join(root, "config"), { recursive: true });
+    fs.mkdirSync(data, { recursive: true });
+    for (const name of ["zecnerod.toml", "zecnero-bridge.toml"]) {
+      const dest = path.join(root, "config", name);
+      if (fs.existsSync(dest)) continue;
+      const template = path.join(app, "config", name);
+      if (!fs.existsSync(template)) continue;
+      const text = fs.readFileSync(template, "utf8").replaceAll("@DATA@", data);
+      fs.writeFileSync(dest, text, { mode: 0o600 });
+    }
+  '
+}
+
+# A panel left running from an older build still answers on 4373.
+if listening; then
+  pid=$(panel_pid || true)
+  if [[ -n "${pid}" && -f "$ENTRY" && "$ENTRY" -nt "/proc/${pid}" ]]; then
+    kill "$pid" || true
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      listening || break
+      sleep 0.25
+    done
+    if listening; then
+      kill -9 "$pid" || true
+      sleep 0.2
+    fi
+  fi
+fi
+
+if ! listening; then
+  if [[ ! -f "$ENTRY" ]]; then
+    echo "ZMR node app is missing its server files." >&2
+    exit 1
+  fi
+  seed_config
+  mkdir -p "$DATA/data"
+  cd "$DATA"
+  HOST=127.0.0.1 PORT=4373 nohup "$NODE" "$ENTRY" >> "$DATA/data/console.log" 2>&1 &
+  echo $! > "$DATA/data/console.pid"
+  disown || true
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    listening && break
+    sleep 0.25
+  done
+fi
+
+if [[ -n "${ZMR_NO_BROWSER:-}" ]]; then
+  exit 0
+fi
+if command -v brave-browser >/dev/null 2>&1; then
+  exec brave-browser --app="$URL" --class=ZmrNode
+fi
+if command -v google-chrome >/dev/null 2>&1; then
+  exec google-chrome --app="$URL"
+fi
+if command -v chromium >/dev/null 2>&1; then
+  exec chromium --app="$URL"
+fi
+if command -v firefox >/dev/null 2>&1; then
+  exec firefox --new-window "$URL"
+fi
+exec xdg-open "$URL"

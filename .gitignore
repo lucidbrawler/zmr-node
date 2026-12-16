@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.astro/
+data/
+
+# This machine's live configs. They hold local paths and the payout address.
+config/*.toml
+
+# Official binaries and release archives stay on the build machine.
+vendor/*.tar.xz
+vendor/SHA256SUMS
+vendor/SHA256SUMS.asc
+vendor/RELEASE
+vendor/zecnero.asc
+vendor/zecnerod
+vendor/zecnero-bridge
+vendor/zecnero-wallet
+
+*.log
+*.pid
+*.wallet

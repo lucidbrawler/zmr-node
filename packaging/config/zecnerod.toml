@@ -1,0 +1,22 @@
+# First-run config. @DATA@ is replaced with this computer's chain folder.
+# RPC stays on loopback with cookie authentication. Do not publish port 8732.
+
+[network]
+network = "Mainnet"
+listen_addr = "[::]:8733"
+cache_dir = true
+
+[rpc]
+listen_addr = "127.0.0.1:8732"
+enable_cookie_auth = true
+cookie_dir = "@DATA@"
+
+[mining]
+# The wallet writes miner_address here. Until then the node syncs and pays nobody.
+internal_miner = false
+
+[state]
+cache_dir = "@DATA@"
+
+[tracing]
+use_color = false

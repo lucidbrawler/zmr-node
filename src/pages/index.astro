@@ -1,0 +1,957 @@
+---
+import '../styles/global.css';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ZMR node</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="mark" aria-hidden="true">Z</div>
+          <h1>ZMR</h1>
+        </div>
+        <div class="top-side">
+          <nav class="app-nav" aria-label="Pages">
+            <button class="nav-btn on" type="button" data-view="home" aria-current="page">Node</button>
+            <button class="nav-btn" type="button" data-view="status" aria-current="false">Status</button>
+          </nav>
+          <div id="phase" class="phase stopped"><span class="dot"></span><span id="phase-label">Checking</span></div>
+        </div>
+      </header>
+
+      <div id="banner" class="banner" role="status"></div>
+
+      <div id="view-home">
+      <section class="hero" aria-label="Node">
+        <div>
+          <p class="k">Height</p>
+          <p class="hero-n" id="height">—</p>
+          <p class="s" id="height-sub">Waiting</p>
+          <div class="bar" id="bar-wrap" hidden><span id="bar"></span></div>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="start" type="button">Start node</button>
+          <button class="btn" id="stop" type="button" hidden>Stop node</button>
+          <button class="btn" id="start-bridge" type="button" hidden>Start bridge</button>
+          <button class="btn" id="stop-bridge" type="button" hidden>Stop bridge</button>
+        </div>
+      </section>
+
+      <section class="panel wallet" id="wallet">
+        <header class="wallet-head">
+          <div>
+            <h2>Wallet</h2>
+          </div>
+          <div class="wallet-head-side">
+            <span id="wallet-state">Locked</span>
+            <div id="wallet-head-actions" hidden>
+              <button class="btn" id="wallet-refresh" type="button">Refresh</button>
+              <button class="btn" id="wallet-lock" type="button">Lock</button>
+            </div>
+          </div>
+        </header>
+        <div class="wallet-body">
+          <p id="wallet-msg" class="wallet-msg"></p>
+          <div id="wallet-create">
+            <p class="empty">A new wallet for this node only. The 24 words are shown once.</p>
+            <div class="wallet-row">
+              <input id="wallet-new-pass" type="password" autocomplete="new-password" placeholder="New passphrase" />
+              <input id="wallet-new-pass2" type="password" autocomplete="new-password" placeholder="Repeat passphrase" />
+              <button class="btn primary" id="wallet-create-btn" type="button">Create wallet</button>
+              <button class="btn" id="wallet-show-import" type="button">Import recovery phrase</button>
+            </div>
+          </div>
+          <div id="wallet-import" hidden>
+            <p class="empty">Restores this node's wallet. Leave the birthday empty to scan from block 1.</p>
+            <textarea id="wallet-phrase" class="wallet-phrase" rows="4" autocomplete="off" spellcheck="false" placeholder="24 words, in order"></textarea>
+            <div class="wallet-row">
+              <input id="wallet-birthday" type="text" inputmode="numeric" autocomplete="off" placeholder="Birthday height, optional" />
+              <input id="wallet-import-pass" type="password" autocomplete="new-password" placeholder="Passphrase for this wallet" />
+              <input id="wallet-import-pass2" type="password" autocomplete="new-password" placeholder="Repeat passphrase" />
+              <button class="btn primary" id="wallet-import-btn" type="button">Import</button>
+              <button class="btn" id="wallet-import-back" type="button">Back</button>
+            </div>
+          </div>
+          <div id="wallet-locked" hidden>
+            <p class="empty">The passphrase stays in this window until you lock it.</p>
+            <div class="wallet-row">
+              <input id="wallet-pass" type="password" autocomplete="current-password" placeholder="Wallet passphrase" />
+              <button class="btn primary" id="wallet-unlock" type="button">Unlock</button>
+            </div>
+          </div>
+          <div id="wallet-seed" hidden>
+            <p class="empty">Write these 24 words down, in order. They are the only backup, and this window will not show them again.</p>
+            <ol class="seed-words" id="wallet-seed-words"></ol>
+            <div class="wallet-row">
+              <button class="btn primary" id="wallet-seed-done" type="button">I wrote them down</button>
+            </div>
+          </div>
+          <div id="wallet-open" hidden>
+            <nav class="deck" aria-label="Wallet sections">
+              <button class="deck-btn on" type="button" data-deck="overview" aria-selected="true">Balance</button>
+              <button class="deck-btn" type="button" data-deck="receive" aria-selected="false">Receive</button>
+              <button class="deck-btn" type="button" data-deck="send" aria-selected="false">Send</button>
+              <button class="deck-btn" type="button" data-deck="history" aria-selected="false">History</button>
+              <button class="deck-btn" type="button" data-deck="tools" aria-selected="false">Tools</button>
+            </nav>
+            <div class="deck-pane" data-pane="overview">
+              <div class="wallet-amounts" aria-label="Balances">
+                <article class="card">
+                  <div class="k">Spendable</div>
+                  <div class="v live" id="wal-spendable">—</div>
+                  <div class="s" id="wal-orchard">Shielded, ready to send</div>
+                </article>
+                <article class="card">
+                  <div class="k">Shielded</div>
+                  <div class="v" id="wal-shielded">—</div>
+                  <div class="s" id="wal-shielded-sub">Orchard</div>
+                </article>
+                <article class="card">
+                  <div class="k">Not shielded</div>
+                  <div class="v" id="wal-shield">—</div>
+                  <div class="s" id="wal-immature">Transparent, must shield</div>
+                </article>
+                <article class="card">
+                  <div class="k">Total</div>
+                  <div class="v" id="wal-total">—</div>
+                  <div class="s" id="wal-height">height</div>
+                </article>
+              </div>
+              <p class="s scanned" id="wal-scanned"></p>
+            </div>
+            <div class="deck-pane" data-pane="receive" hidden>
+              <div class="receive-grid">
+                <div>
+                  <p class="addr-label">Shielded address <span id="wal-solo"></span></p>
+                  <p class="s scanned">Give this to people.</p>
+                  <div class="addr-line">
+                    <p class="addr" id="wal-unified">—</p>
+                    <button class="btn" id="copy-unified" type="button" data-copy="">Copy</button>
+                  </div>
+                  <p class="s scanned" id="wal-payout"></p>
+                </div>
+                <div>
+                  <p class="addr-label">Transparent address</p>
+                  <p class="s scanned">Block rewards only.</p>
+                  <div class="addr-line">
+                    <p class="addr" id="wal-mining">—</p>
+                    <button class="btn" id="copy-mining" type="button" data-copy="">Copy</button>
+                  </div>
+                </div>
+              </div>
+              <div class="wallet-row">
+                <button class="btn" id="wallet-new-shielded" type="button">New shielded address</button>
+                <button class="btn" id="wallet-new-transparent" type="button">New transparent address</button>
+              </div>
+              <div id="wal-book"></div>
+            </div>
+            <div class="deck-pane" data-pane="send" hidden>
+              <p class="addr-label">Send shielded</p>
+              <p class="s scanned">From Orchard. Max uses the spendable amount.</p>
+              <div class="wallet-row">
+                <input id="wal-to" type="text" autocomplete="off" spellcheck="false" placeholder="nu1… shielded address" />
+              </div>
+              <div class="wallet-row">
+                <input id="wal-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="Amount" />
+                <button class="btn" id="wallet-max" type="button">Max</button>
+                <button class="btn primary" id="wallet-send" type="button">Send</button>
+              </div>
+              <div class="wallet-row">
+                <input id="wal-memo" type="text" autocomplete="off" maxlength="512" placeholder="Memo, optional" />
+              </div>
+              <p class="addr-label">Transparent coins</p>
+              <p class="s scanned">Sweep pays the address above. Shield keeps the coins here.</p>
+              <div class="wallet-row">
+                <button class="btn" id="wallet-sweep" type="button">Sweep transparent</button>
+                <button class="btn" id="wallet-shield" type="button">Shield mined coins</button>
+              </div>
+            </div>
+            <div class="deck-pane" data-pane="history" hidden>
+              <div class="wallet-row hist-filter">
+                <button class="btn on" id="hist-all" type="button" data-hist="all">All</button>
+                <button class="btn" id="hist-in" type="button" data-hist="in">Received</button>
+                <button class="btn" id="hist-out" type="button" data-hist="out">Sent</button>
+              </div>
+              <div id="wal-history"><p class="empty">No payments yet.</p></div>
+              <p class="s scanned">Last 30. The link opens the explorer.</p>
+            </div>
+            <div class="deck-pane" data-pane="tools" hidden>
+              <p class="addr-label">Rescan</p>
+              <p class="s scanned">Reads blocks again. Empty height uses the wallet birthday.</p>
+              <div class="wallet-row">
+                <input id="wal-rescan-height" type="text" inputmode="numeric" autocomplete="off" placeholder="Rescan from height" />
+                <button class="btn" id="wallet-rescan" type="button">Rescan</button>
+              </div>
+              <p class="addr-label">Viewing key</p>
+              <p class="s scanned">Cannot spend. Full shows every payment. Incoming shows deposits.</p>
+              <div class="wallet-row">
+                <button class="btn" id="wallet-viewkey" type="button">Show full viewing key</button>
+                <button class="btn" id="wallet-viewkey-in" type="button">Show incoming key</button>
+                <button class="btn" id="wallet-viewkey-hide" type="button" hidden>Hide viewing key</button>
+              </div>
+              <p class="viewkey" id="wal-viewkey" hidden></p>
+            </div>
+          </div>
+        </div>
+      </section>
+      </div>
+
+      <div id="view-status" hidden>
+      <section class="facts" aria-label="Node details">
+        <div>
+          <p class="k">Miners</p>
+          <p class="v" id="miners">—</p>
+          <p class="s" id="miners-sub">Bridge</p>
+        </div>
+        <div>
+          <p class="k">Peers</p>
+          <p class="v" id="peers">—</p>
+          <p class="s" id="peers-sub">Version</p>
+        </div>
+        <div>
+          <p class="k">Difficulty</p>
+          <p class="v" id="diff">—</p>
+          <p class="s" id="chain">Mainnet</p>
+        </div>
+        <div>
+          <p class="k">Genesis</p>
+          <p class="v" id="genesis">—</p>
+          <p class="s" id="genesis-sub">block 0</p>
+        </div>
+      </section>
+      <p class="note" id="foot">RPC 127.0.0.1:8732. Bridge port 3333. <span id="sub">zecnerod</span></p>
+      <p class="note" id="data-dir"></p>
+
+      <section class="panel miners">
+        <header>
+          <h2>Miners</h2>
+          <span id="miner-count">0</span>
+        </header>
+        <div id="miner-body"><p class="empty">No miners are connected.</p></div>
+      </section>
+
+      <section class="columns">
+        <div class="panel">
+          <header>
+            <h2>Peers</h2>
+            <span id="peer-count">0</span>
+          </header>
+          <div id="peer-body"><p class="empty">No peers yet.</p></div>
+        </div>
+        <div class="panel">
+          <header>
+            <h2>Log</h2>
+            <span>node.log</span>
+          </header>
+          <pre class="log" id="log">Waiting for the node log.</pre>
+        </div>
+      </section>
+      </div>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const phase = $('phase');
+      const banner = $('banner');
+      let pinnedError = false;
+
+      const labels = {
+        tip: 'At tip',
+        syncing: 'Syncing',
+        starting: 'Starting',
+        stopped: 'Stopped',
+      };
+
+      function num(n) {
+        return typeof n === 'number' ? n.toLocaleString('en-US') : '—';
+      }
+
+      function esc(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        }[ch]));
+      }
+
+      function showError(text, pin = false) {
+        pinnedError = Boolean(pin && text);
+        if (!text) {
+          banner.classList.remove('show');
+          banner.textContent = '';
+          return;
+        }
+        banner.textContent = text;
+        banner.classList.add('show');
+      }
+
+      function render(data) {
+        phase.className = `phase ${data.phase || 'stopped'}`;
+        $('phase-label').textContent = labels[data.phase] || 'Stopped';
+
+        if (data.rpc) {
+          const pct = Math.round((data.progress || 0) * 1000) / 10;
+          $('height').textContent = num(data.blocks);
+          $('height-sub').textContent = data.phase === 'tip'
+            ? 'Caught up'
+            : `${pct}% of ~${num(data.estimated)}`;
+          $('bar-wrap').hidden = data.phase === 'tip';
+          $('bar').style.width = `${Math.max(2, Math.min(100, pct))}%`;
+          $('peers').textContent = num(data.connections);
+          $('peers-sub').textContent = data.version || 'zecnerod';
+          $('diff').textContent = typeof data.difficulty === 'number'
+            ? data.difficulty.toLocaleString('en-US', { maximumFractionDigits: 2 })
+            : '—';
+          $('chain').textContent = `${data.testnet ? 'Testnet' : 'Mainnet'}${data.nu2 ? ' · NU2' : ''}`;
+          $('genesis').textContent = data.genesisOk ? 'Matches' : 'Wrong network';
+          $('genesis').style.color = data.genesisOk ? 'var(--ok)' : 'var(--danger)';
+          $('genesis-sub').textContent = (data.genesis || '').slice(0, 16) + '…';
+          $('sub').textContent = data.version || 'zecnerod';
+
+          const peers = data.peers || [];
+          $('peer-count').textContent = String(peers.length);
+          $('peer-body').innerHTML = peers.length
+            ? `<table><thead><tr><th>Address</th><th>Dir</th><th>Agent</th></tr></thead><tbody>${peers
+                .map((p) => `<tr><td>${esc(p.addr)}</td><td>${p.inbound ? 'in' : 'out'}</td><td>${esc(p.subver)}</td></tr>`)
+                .join('')}</tbody></table>`
+            : '<p class="empty">No peers yet.</p>';
+          if (!pinnedError) showError(null);
+        } else {
+          $('height').textContent = '—';
+          $('height-sub').textContent = data.running ? 'Starting' : 'Off';
+          $('bar-wrap').hidden = true;
+          $('bar').style.width = '0%';
+          $('peers').textContent = '—';
+          $('peers-sub').textContent = 'loopback RPC';
+          $('diff').textContent = '—';
+          $('genesis').textContent = '—';
+          $('genesis').style.color = '';
+          $('genesis-sub').textContent = 'block 0';
+          $('peer-count').textContent = '0';
+          $('peer-body').innerHTML = '<p class="empty">No peers yet.</p>';
+          if (!pinnedError) showError(data.error);
+        }
+
+        const lines = data.log || [];
+        $('log').textContent = lines.length ? lines.join('\n') : 'Log is empty.';
+        const nodeOn = Boolean(data.running || data.rpc);
+        $('start').hidden = nodeOn;
+        $('stop').hidden = !nodeOn;
+        $('start-bridge').hidden = !nodeOn || Boolean(data.bridgeListening);
+        $('stop-bridge').hidden = !data.bridgeListening;
+        $('start').disabled = false;
+        $('stop').disabled = false;
+        $('start-bridge').disabled = false;
+        $('stop-bridge').disabled = false;
+
+        const miners = data.miners || [];
+        $('miners').textContent = num(data.minerCount ?? miners.length);
+        $('miners-sub').textContent = data.bridgeListening ? 'Bridge on' : 'Bridge off';
+        $('data-dir').textContent = data.dataDir ? `Chain data is in ${data.dataDir}` : '';
+        $('miner-count').textContent = String(miners.length);
+        $('miner-body').innerHTML = miners.length
+          ? `<table><thead><tr><th>Miner</th><th>Where</th></tr></thead><tbody>${miners
+              .map((m) => `<tr><td>${esc(m.ip)}</td><td>${esc(m.where)}</td></tr>`)
+              .join('')}</tbody></table>`
+          : `<p class="empty">${data.bridgeListening ? 'No miners are connected.' : 'The bridge is not listening on port 3333.'}</p>`;
+      }
+
+      async function refresh() {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        render(await res.json());
+      }
+
+      async function postAction(url) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        });
+        const text = await res.text();
+        let body;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          throw new Error(text || `Request failed (${res.status})`);
+        }
+        if (!res.ok || !body.ok) throw new Error(body.error || 'Request failed');
+      }
+
+      let appView = 'home';
+
+      function showView(name) {
+        appView = name === 'status' ? 'status' : 'home';
+        $('view-home').hidden = appView !== 'home';
+        $('view-status').hidden = appView !== 'status';
+        document.querySelectorAll('[data-view]').forEach((btn) => {
+          const on = btn.getAttribute('data-view') === appView;
+          btn.classList.toggle('on', on);
+          btn.setAttribute('aria-current', on ? 'page' : 'false');
+        });
+      }
+
+      document.querySelector('.app-nav').addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-view]');
+        if (btn) showView(btn.getAttribute('data-view'));
+      });
+
+      $('start').addEventListener('click', async () => {
+        $('start').disabled = true;
+        try {
+          await postAction('/api/start');
+          showError(null);
+        } catch (err) {
+          showError(err.message || 'Start failed', true);
+        }
+        await refresh();
+      });
+
+      $('stop').addEventListener('click', async () => {
+        if (!confirm('Stop zecnerod? It will finish writing the database, which can take a minute.')) return;
+        $('stop').disabled = true;
+        try {
+          await postAction('/api/stop');
+          showError(null);
+        } catch (err) {
+          showError(err.message || 'Stop failed', true);
+        }
+        await refresh();
+      });
+
+      $('start-bridge').addEventListener('click', async () => {
+        $('start-bridge').disabled = true;
+        try {
+          await postAction('/api/bridge-start');
+          showError(null);
+        } catch (err) {
+          showError(err.message || 'Start failed', true);
+        }
+        await refresh();
+      });
+
+      $('stop-bridge').addEventListener('click', async () => {
+        $('stop-bridge').disabled = true;
+        try {
+          await postAction('/api/bridge-stop');
+          showError(null);
+        } catch (err) {
+          showError(err.message || 'Stop failed', true);
+        }
+        await refresh();
+      });
+
+      function walletMsg(text, kind) {
+        const el = $('wallet-msg');
+        el.textContent = text || '';
+        el.className = 'wallet-msg' + (text ? ` show ${kind || 'ok'}` : '');
+      }
+
+      let pendingSeed = null;
+      let showImport = false;
+
+      function showSeed(words) {
+        $('wallet-seed').hidden = !words;
+        $('wallet-seed-words').innerHTML = words
+          ? words.map((word) => `<li>${esc(word)}</li>`).join('')
+          : '';
+      }
+
+      let lastHistory = [];
+      let historyFilter = 'all';
+      let spendableText = '';
+      let walletDeck = 'overview';
+
+      function showDeck(name) {
+        walletDeck = name || 'overview';
+        document.querySelectorAll('[data-pane]').forEach((pane) => {
+          const on = pane.getAttribute('data-pane') === walletDeck;
+          pane.hidden = !on;
+        });
+        document.querySelectorAll('[data-deck]').forEach((btn) => {
+          const on = btn.getAttribute('data-deck') === walletDeck;
+          btn.classList.toggle('on', on);
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+      }
+
+      function hideViewingKey() {
+        const box = $('wal-viewkey');
+        box.textContent = '';
+        box.classList.remove('show');
+        box.hidden = true;
+        $('wallet-viewkey-hide').hidden = true;
+      }
+
+      function showViewingKeyBox(key, warning) {
+        const box = $('wal-viewkey');
+        box.textContent = key;
+        box.hidden = false;
+        box.classList.add('show');
+        $('wallet-viewkey-hide').hidden = false;
+        walletMsg(warning, 'ok');
+      }
+
+      function zatsOf(text) {
+        const match = String(text || '').replace(/,/g, '').match(/(\d+)(?:\.(\d{1,8}))?/);
+        if (!match) return null;
+        return BigInt(match[1]) * 100000000n + BigInt((match[2] || '').padEnd(8, '0'));
+      }
+
+      function kindLabel(kind) {
+        if (kind === 'mined') return 'Mined';
+        if (kind === 'shielded') return 'Shielded';
+        return 'Transparent';
+      }
+
+      function shortId(id) {
+        if (!id || id.length < 20) return id || '';
+        return `${id.slice(0, 10)}…${id.slice(-8)}`;
+      }
+
+      function renderHistory() {
+        const rows = lastHistory.filter((row) => {
+          if (historyFilter === 'in') return row.sign === '+';
+          if (historyFilter === 'out') return row.sign === '-';
+          return true;
+        });
+        $('hist-all').classList.toggle('on', historyFilter === 'all');
+        $('hist-in').classList.toggle('on', historyFilter === 'in');
+        $('hist-out').classList.toggle('on', historyFilter === 'out');
+        if (!rows.length) {
+          $('wal-history').innerHTML = `<p class="empty">${lastHistory.length ? 'No payments in this view.' : 'No payments yet.'}</p>`;
+          return;
+        }
+        $('wal-history').innerHTML = `<div class="tx-list">${rows.map((row) => {
+          const sign = row.sign === '-' ? 'minus' : 'plus';
+          const memos = (row.memos || []).filter(Boolean).map((memo) => `<div class="memo">Memo: ${esc(memo)}</div>`).join('');
+          const to = row.to ? `<div class="to">To ${esc(row.to)}</div>` : '';
+          const fee = row.fee ? `<span class="fee">fee ${esc(row.fee)}</span>` : '';
+          const height = row.height === 'pending' ? 'Pending' : `height ${row.height}`;
+          return `<article class="tx">
+            <div class="tx-main">
+              <span class="amt ${sign}">${esc(row.sign)}${esc(row.amount)} ZMR</span>
+              <span class="kind">${esc(kindLabel(row.kind))}</span>
+              <span class="h">${esc(height)}</span>
+              ${fee}
+            </div>
+            <div class="tx-sub">
+              <a href="https://explorer.zecnero.org/tx/${esc(row.txid)}" target="_blank" rel="noopener noreferrer">${esc(shortId(row.txid))}</a>
+              <button class="btn" type="button" data-copy="${esc(row.txid)}">Copy id</button>
+            </div>
+            ${to}${memos}
+          </article>`;
+        }).join('')}</div>`;
+      }
+
+      function renderBook(book, unified, mining) {
+        const rows = (book || []).filter((row) => row.address && row.address !== unified && row.address !== mining);
+        if (!rows.length) {
+          $('wal-book').innerHTML = '';
+          return;
+        }
+        $('wal-book').innerHTML = `<p class="addr-label">Other addresses</p><div class="book">${rows.map((row) => `
+          <div class="book-row">
+            <div>
+              <div class="addr">${esc(row.address)}</div>
+              <div class="s">${esc(row.kind)}${row.detail ? ` · ${esc(row.detail)}` : ''}</div>
+            </div>
+            <button class="btn" type="button" data-copy="${esc(row.address)}">Copy</button>
+          </div>`).join('')}</div>`;
+      }
+
+      function paintWallet(data) {
+        hideViewingKey();
+        const exists = data.exists !== false;
+        const open = data.locked === false && exists;
+        $('wallet-open').hidden = !open;
+        $('wallet-locked').hidden = open || !exists;
+        $('wallet-create').hidden = open || exists || showImport;
+        $('wallet-import').hidden = open || exists || !showImport;
+        $('wallet-head-actions').hidden = !open;
+        $('wallet-state').textContent = open ? 'Unlocked' : exists ? 'Locked' : 'New';
+        if (Array.isArray(data.seed) && data.seed.length === 24) pendingSeed = data.seed;
+        showSeed(pendingSeed);
+        if (!open) {
+          walletDeck = 'overview';
+          if (data.error) walletMsg(data.error, 'bad');
+          return;
+        }
+        spendableText = data.spendable || '';
+        $('wal-spendable').textContent = data.spendable || '—';
+        $('wal-orchard').textContent = data.pending && zatsOf(data.pending) > 0n
+          ? `Pending change ${data.pending}`
+          : 'Ready to send';
+        $('wal-shielded').textContent = data.orchard || '—';
+        $('wal-shielded-sub').textContent = data.sapling && zatsOf(data.sapling) > 0n
+          ? `Sapling ${data.sapling}`
+          : 'Orchard';
+        $('wal-total').textContent = data.total || '—';
+        $('wal-height').textContent = data.height ? `height ${data.height}` : 'height';
+        $('wal-shield').textContent = data.mustShield || '—';
+        $('wal-immature').textContent = data.immature && zatsOf(data.immature) > 0n
+          ? `Immature ${data.immature}`
+          : 'Transparent, must shield';
+        $('wal-unified').textContent = data.unified || '—';
+        $('wal-payout').textContent = data.payoutNote || '';
+        $('wal-mining').textContent = data.mining || '—';
+        $('copy-unified').dataset.copy = data.unified || '';
+        $('copy-mining').dataset.copy = data.mining || '';
+        $('copy-unified').disabled = !data.unified;
+        $('copy-mining').disabled = !data.mining;
+        $('wal-solo').textContent = data.payoutNote
+          ? ''
+          : data.soloPaysThis === true
+            ? '· solo blocks pay this address'
+            : data.soloPaysThis === false
+              ? '· solo blocks pay a different address'
+              : '';
+        $('wal-scanned').textContent = data.scanned || '';
+        lastHistory = Array.isArray(data.history) ? data.history : [];
+        renderHistory();
+        renderBook(data.book, data.unified, data.mining);
+        showDeck(walletDeck);
+        if (data.notice) walletMsg(data.notice, 'ok');
+        else if (data.error) walletMsg(data.error, 'bad');
+      }
+
+      async function copyText(text, button) {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.left = '-9999px';
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+        }
+        const previous = button.textContent;
+        button.textContent = 'Copied';
+        setTimeout(() => {
+          if (button.textContent === 'Copied') button.textContent = previous;
+        }, 1200);
+      }
+
+      $('wallet-open').addEventListener('click', async (event) => {
+        const deckBtn = event.target.closest('[data-deck]');
+        if (deckBtn && $('wallet-open').contains(deckBtn)) {
+          showDeck(deckBtn.getAttribute('data-deck'));
+          return;
+        }
+        const copyBtn = event.target.closest('[data-copy]');
+        if (copyBtn && $('wallet-open').contains(copyBtn)) {
+          const text = copyBtn.getAttribute('data-copy') || '';
+          if (text) await copyText(text, copyBtn);
+          return;
+        }
+        const hist = event.target.closest('[data-hist]');
+        if (hist && $('wallet-open').contains(hist)) {
+          historyFilter = hist.getAttribute('data-hist') || 'all';
+          renderHistory();
+        }
+      });
+
+      async function walletPost(body) {
+        const res = await fetch('/api/wallet', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const text = await res.text();
+        let payload;
+        try {
+          payload = JSON.parse(text);
+        } catch {
+          throw new Error(text || `Request failed (${res.status})`);
+        }
+        if (!res.ok || payload.ok === false) throw new Error(payload.error || 'Wallet request failed');
+        return payload;
+      }
+
+      function walletBusy(busy) {
+        [
+          'wallet-unlock', 'wallet-create-btn', 'wallet-show-import', 'wallet-import-btn', 'wallet-import-back',
+          'wallet-refresh', 'wallet-shield', 'wallet-lock', 'wallet-send', 'wallet-sweep',
+          'wallet-new-shielded', 'wallet-new-transparent', 'wallet-rescan', 'wallet-viewkey', 'wallet-viewkey-in',
+        ].forEach((id) => {
+          $(id).disabled = busy;
+        });
+      }
+
+      $('wallet-create-btn').addEventListener('click', async () => {
+        const passphrase = $('wallet-new-pass').value;
+        const confirmPass = $('wallet-new-pass2').value;
+        if (!passphrase || passphrase !== confirmPass) {
+          walletMsg('The two passphrases do not match.', 'bad');
+          return;
+        }
+        walletBusy(true);
+        walletMsg('Creating this node’s wallet…', 'ok');
+        try {
+          const data = await walletPost({ action: 'create', passphrase, confirm: confirmPass });
+          $('wallet-new-pass').value = '';
+          $('wallet-new-pass2').value = '';
+          paintWallet(data);
+          walletMsg('Write the 24 words down now. This window will not show them again.', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Could not create the wallet.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-new-pass2').addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') $('wallet-create-btn').click();
+      });
+
+      $('wallet-show-import').addEventListener('click', () => {
+        showImport = true;
+        $('wallet-create').hidden = true;
+        $('wallet-import').hidden = false;
+        walletMsg('', 'ok');
+      });
+
+      $('wallet-import-back').addEventListener('click', () => {
+        showImport = false;
+        $('wallet-import').hidden = true;
+        $('wallet-create').hidden = false;
+        walletMsg('', 'ok');
+      });
+
+      $('wallet-import-btn').addEventListener('click', async () => {
+        const passphrase = $('wallet-import-pass').value;
+        const confirmPass = $('wallet-import-pass2').value;
+        if (!passphrase || passphrase !== confirmPass) {
+          walletMsg('The two passphrases do not match.', 'bad');
+          return;
+        }
+        walletBusy(true);
+        walletMsg('Importing the recovery phrase and scanning…', 'ok');
+        try {
+          const data = await walletPost({
+            action: 'import',
+            phrase: $('wallet-phrase').value,
+            birthday: $('wallet-birthday').value,
+            passphrase,
+            confirm: confirmPass,
+          });
+          $('wallet-phrase').value = '';
+          $('wallet-birthday').value = '';
+          $('wallet-import-pass').value = '';
+          $('wallet-import-pass2').value = '';
+          showImport = false;
+          paintWallet(data);
+          if (!data.error) walletMsg('Recovery phrase imported. This wallet is open on your node.', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Could not import that recovery phrase.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-seed-done').addEventListener('click', () => {
+        pendingSeed = null;
+        showSeed(null);
+        walletMsg('The recovery words are hidden. Keep the copy you wrote down.', 'ok');
+      });
+
+      $('wallet-unlock').addEventListener('click', async () => {
+        const passphrase = $('wallet-pass').value;
+        walletBusy(true);
+        walletMsg('Opening the wallet and scanning…', 'ok');
+        try {
+          const data = await walletPost({ action: 'unlock', passphrase });
+          $('wallet-pass').value = '';
+          paintWallet(data);
+          if (!data.error) walletMsg('Wallet open on your node.', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Could not open the wallet.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-pass').addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') $('wallet-unlock').click();
+      });
+
+      $('wallet-lock').addEventListener('click', async () => {
+        walletBusy(true);
+        try {
+          const data = await walletPost({ action: 'lock' });
+          paintWallet(data);
+          walletMsg('', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Lock failed.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-refresh').addEventListener('click', async () => {
+        walletBusy(true);
+        walletMsg('Scanning…', 'ok');
+        try {
+          const data = await walletPost({ action: 'refresh' });
+          paintWallet(data);
+          if (!data.error && !data.notice) walletMsg('Up to date with your node.', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Refresh failed.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-shield').addEventListener('click', async () => {
+        if (!confirm('Shield mature mined coins into this wallet’s Orchard address? This pays a small fee.')) return;
+        walletBusy(true);
+        walletMsg('Shielding…', 'ok');
+        try {
+          const data = await walletPost({ action: 'shield' });
+          paintWallet(data);
+          if (!data.notice) walletMsg('Shield finished.', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Shield failed.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-max').addEventListener('click', () => {
+        const spendable = zatsOf(spendableText);
+        const match = String(spendableText).replace(/,/g, '').match(/(\d+(?:\.\d{1,8})?)/);
+        if (spendable === null || spendable <= 0n || !match) {
+          walletMsg('Nothing is spendable yet. Shield mature mined coins first.', 'bad');
+          return;
+        }
+        $('wal-amount').value = match[1];
+      });
+
+      $('wallet-send').addEventListener('click', async () => {
+        const address = $('wal-to').value.trim();
+        const amount = $('wal-amount').value.trim();
+        const memo = $('wal-memo').value;
+        const spendable = zatsOf(spendableText);
+        const sending = zatsOf(amount);
+        if (spendable !== null && sending !== null && sending > spendable) {
+          walletMsg(`Only ${spendableText} can be sent. Shield mined coins before they can be spent.`, 'bad');
+          return;
+        }
+        if (new TextEncoder().encode(memo).length > 512) {
+          walletMsg('The memo is longer than 512 bytes.', 'bad');
+          return;
+        }
+        const short = address.length > 24 ? `${address.slice(0, 12)}…${address.slice(-8)}` : address;
+        if (!confirm(`Send ${amount} ZMR from Orchard to ${short}?`)) return;
+        walletBusy(true);
+        walletMsg('Sending…', 'ok');
+        try {
+          const data = await walletPost({ action: 'send', address, amount, memo });
+          $('wal-amount').value = '';
+          $('wal-memo').value = '';
+          paintWallet(data);
+          if (!data.notice) walletMsg('Sent.', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Send failed.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-sweep').addEventListener('click', async () => {
+        const address = $('wal-to').value.trim();
+        const short = address.length > 24 ? `${address.slice(0, 12)}…${address.slice(-8)}` : address;
+        if (!confirm(`Sweep every spendable transparent coin to ${short}? There is no change. This pays a fee.`)) return;
+        walletBusy(true);
+        walletMsg('Sweeping transparent coins…', 'ok');
+        try {
+          const data = await walletPost({ action: 'sweep', address });
+          paintWallet(data);
+          if (!data.notice) walletMsg('Sweep finished.', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Sweep failed.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-new-shielded').addEventListener('click', async () => {
+        if (!confirm('Make a new shielded address? Solo mining pays the new one after you restart the node. The old address still receives.')) return;
+        walletBusy(true);
+        walletMsg('Making a new shielded address…', 'ok');
+        try {
+          const data = await walletPost({ action: 'new-shielded' });
+          paintWallet(data);
+        } catch (err) {
+          walletMsg(err.message || 'Could not make a new shielded address.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-new-transparent').addEventListener('click', async () => {
+        if (!confirm('Make a new transparent mining address? The node payout stays on the shielded address. Only block rewards can use a transparent address.')) return;
+        walletBusy(true);
+        walletMsg('Making a new transparent address…', 'ok');
+        try {
+          const data = await walletPost({ action: 'new-transparent' });
+          paintWallet(data);
+        } catch (err) {
+          walletMsg(err.message || 'Could not make a new transparent address.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      $('wallet-rescan').addEventListener('click', async () => {
+        const birthday = $('wal-rescan-height').value.trim();
+        const from = birthday ? `height ${birthday}` : 'the wallet birthday';
+        if (!confirm(`Rescan shielded notes from ${from}? This forgets the current shielded scan and reads the blocks again.`)) return;
+        walletBusy(true);
+        walletMsg('Rescanning…', 'ok');
+        try {
+          const data = await walletPost({ action: 'rescan', birthday });
+          paintWallet(data);
+          if (!data.notice) walletMsg('Rescan finished.', 'ok');
+        } catch (err) {
+          walletMsg(err.message || 'Rescan failed.', 'bad');
+        }
+        walletBusy(false);
+      });
+
+      async function revealKey(mode) {
+        const incoming = mode === 'incoming';
+        const ask = incoming
+          ? 'Show the incoming viewing key? Anyone who copies it can see deposits. It cannot see spends or spend coins.'
+          : 'Show the full viewing key? Anyone who copies it can see every payment in and out. It cannot spend.';
+        if (!confirm(ask)) return;
+        walletBusy(true);
+        try {
+          const data = await walletPost({ action: 'viewing-key', mode: incoming ? 'incoming' : 'full' });
+          showViewingKeyBox(data.key, data.warning);
+        } catch (err) {
+          hideViewingKey();
+          walletMsg(err.message || 'Could not show the viewing key.', 'bad');
+        }
+        walletBusy(false);
+      }
+
+      $('wallet-viewkey').addEventListener('click', () => revealKey('full'));
+      $('wallet-viewkey-in').addEventListener('click', () => revealKey('incoming'));
+      $('wallet-viewkey-hide').addEventListener('click', () => {
+        hideViewingKey();
+        walletMsg('Viewing key hidden.', 'ok');
+      });
+
+      fetch('/api/wallet', { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((data) => paintWallet(data))
+        .catch((err) => walletMsg(err.message, 'bad'));
+
+      refresh().catch((err) => showError(err.message));
+      setInterval(() => {
+        refresh().catch((err) => showError(err.message));
+      }, 4000);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=ZMR Node
+Comment=Local Zecnero node and the miners connected to it
+Exec=AppRun
+Icon=zmr-node
+Type=Application
+Categories=Network;
+Terminal=false
+StartupWMClass=ZmrNode

@@ -1,0 +1,27 @@
+# First-run bridge. @DATA@ is this computer's chain folder.
+# Port 3333 has no login password. It is for this LAN and Tailscale only.
+
+[node]
+rpc_url = "http://127.0.0.1:8732"
+cookie_path = "@DATA@/.cookie"
+network = "Mainnet"
+timeout_secs = 10
+long_poll_timeout_secs = 3600
+
+[mining]
+long_poll = true
+poll_interval_secs = 10
+retry_interval_secs = 5
+
+[stratum]
+listen_addr = "0.0.0.0:3333"
+keep_jobs = 64
+max_connections = 32
+max_connections_per_address = 8
+login_timeout_secs = 30
+idle_timeout_secs = 300
+write_timeout_secs = 30
+ban_after_bad_shares = 20
+ban_secs = 600
+max_nonces_per_job = 100000
+share_difficulty = 200000
