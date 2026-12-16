@@ -32,6 +32,7 @@ import '../styles/global.css';
           <p class="k">Height</p>
           <p class="hero-n" id="height">—</p>
           <p class="s" id="height-sub">Waiting</p>
+          <p class="s" id="hash-line"></p>
           <div class="bar" id="bar-wrap" hidden><span id="bar"></span></div>
         </div>
         <div class="actions">
@@ -204,7 +205,7 @@ import '../styles/global.css';
       <div id="view-status" hidden>
       <section class="facts" aria-label="Node details">
         <div>
-          <p class="k">Miners</p>
+          <p class="k">Hash</p>
           <p class="v" id="miners">—</p>
           <p class="s" id="miners-sub">Bridge</p>
         </div>
@@ -233,6 +234,7 @@ import '../styles/global.css';
           <span id="miner-count">0</span>
         </header>
         <div id="miner-body"><p class="empty">No miners are connected.</p></div>
+        <div id="block-body" class="hits"></div>
       </section>
 
       <section class="columns">
@@ -269,6 +271,41 @@ import '../styles/global.css';
 
       function num(n) {
         return typeof n === 'number' ? n.toLocaleString('en-US') : '—';
+      }
+
+      function formatHash(hps) {
+        if (typeof hps !== 'number' || !Number.isFinite(hps)) return '';
+        if (hps <= 0) return '0 H/s';
+        if (hps >= 1e6) return `${(hps / 1e6).toFixed(2)} MH/s`;
+        if (hps >= 1e3) return `${(hps / 1e3).toFixed(1)} kH/s`;
+        return `${Math.round(hps)} H/s`;
+      }
+
+      function minerLabel(name) {
+        const text = String(name || 'miner');
+        return text.length > 18 ? `${text.slice(0, 8)}…${text.slice(-4)}` : text;
+      }
+
+      function rig(agent) {
+        const inside = /\(([^)]+)\)/.exec(agent || '');
+        const text = inside ? inside[1] : '';
+        if (text.includes('Windows')) return 'Windows';
+        if (text.includes('Linux')) return 'Linux';
+        if (text.includes('Darwin') || text.includes('Mac')) return 'macOS';
+        return text ? text.split(' ')[0] : '';
+      }
+
+      function ago(ms) {
+        if (!ms) return '—';
+        const sec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+        if (sec < 60) return `${sec}s ago`;
+        const min = Math.round(sec / 60);
+        if (min < 90) return `${min}m ago`;
+        return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+
+      function when(ms) {
+        return ms ? new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
       }
 
       function esc(value) {
@@ -352,15 +389,49 @@ import '../styles/global.css';
         $('stop-bridge').disabled = false;
 
         const miners = data.miners || [];
-        $('miners').textContent = num(data.minerCount ?? miners.length);
-        $('miners-sub').textContent = data.bridgeListening ? 'Bridge on' : 'Bridge off';
+        const workers = data.workers || [];
+        const liveHash = data.bridgeListening ? data.hashrate : null;
+        $('miners').textContent = data.bridgeListening
+          ? (formatHash(liveHash) || 'Measuring')
+          : '—';
+        $('miners-sub').textContent = data.bridgeListening
+          ? `${num(data.minerCount ?? miners.length)} connected`
+          : 'Bridge off';
+        $('hash-line').textContent = data.bridgeListening && liveHash ? formatHash(liveHash) : '';
         $('data-dir').textContent = data.dataDir ? `Chain data is in ${data.dataDir}` : '';
-        $('miner-count').textContent = String(miners.length);
-        $('miner-body').innerHTML = miners.length
-          ? `<table><thead><tr><th>Miner</th><th>Where</th></tr></thead><tbody>${miners
-              .map((m) => `<tr><td>${esc(m.ip)}</td><td>${esc(m.where)}</td></tr>`)
+        $('miner-count').textContent = data.bridgeListening
+          ? (formatHash(liveHash) || 'Measuring')
+          : String(miners.length);
+        const where = miners.length
+          ? [...new Set(miners.map((m) => m.where).filter(Boolean))].join(', ')
+          : '';
+        const rows = workers.length
+          ? `<table><thead><tr><th>Miner</th><th>Rig</th><th>Hash</th><th>Block</th></tr></thead><tbody>${workers
+              .map((w) => {
+                const block = w.blocks
+                  ? `${w.blocks} · ${esc(when(w.lastBlock))}`
+                  : '—';
+                return `<tr><td title="${esc(w.name)}">${esc(minerLabel(w.name))}</td><td>${esc(rig(w.agent))}</td><td>${esc(formatHash(w.hashrate) || 'Measuring')}</td><td>${block}</td></tr>`;
+              })
               .join('')}</tbody></table>`
+          : '';
+        const waiting = miners.length
+          ? `<p class="empty">${where ? `Connected from ${esc(where)}. ` : ''}Waiting for shares.</p>`
           : `<p class="empty">${data.bridgeListening ? 'No miners are connected.' : 'The bridge is not listening on port 3333.'}</p>`;
+        $('miner-body').innerHTML = rows || waiting;
+
+        const hits = data.blockHits || [];
+        $('block-body').innerHTML = hits.length
+          ? hits.map((hit) => {
+              const label = hit.status === 'accepted'
+                ? 'Block accepted'
+                : hit.status === 'rejected'
+                  ? 'Block rejected'
+                  : 'Block found, sending';
+              const height = hit.height ? ` · ${esc(hit.height)}` : '';
+              return `<p><strong>${label}</strong> · ${esc(minerLabel(hit.miner))}${height} · ${esc(when(hit.at))}</p>`;
+            }).join('')
+          : '<p>No block from these miners yet.</p>';
       }
 
       async function refresh() {

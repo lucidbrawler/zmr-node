@@ -401,6 +401,20 @@ button.btn:not(.primary):not(.danger):hover:not(:disabled) { background: var(--s
   margin-bottom: 0.75rem;
 }
 
+.hits {
+  border-top: 1px solid var(--line);
+  padding: 0.7rem 1rem 0.85rem;
+  color: var(--text-2);
+  font-size: 0.8rem;
+}
+
+.hits p { margin: 0.2rem 0; }
+
+.hits strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
 .panel header {
   display: flex;
   justify-content: space-between;

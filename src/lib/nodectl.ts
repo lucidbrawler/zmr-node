@@ -2,6 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createHashReader } from './hashrate';
 import { appRoot, dataRoot } from './roots';
 
 const APP = appRoot();
@@ -137,6 +138,18 @@ function ss(args: string[]): Promise<string> {
   });
 }
 
+function shareDifficulty(): number {
+  try {
+    const match = fs.readFileSync(BRIDGE_CONFIG, 'utf8').match(/^\s*share_difficulty\s*=\s*(\d+)/m);
+    const n = match ? Number(match[1]) : 200_000;
+    return Number.isFinite(n) && n > 0 ? n : 200_000;
+  } catch {
+    return 200_000;
+  }
+}
+
+const hashReader = createHashReader(BRIDGE_LOG, shareDifficulty);
+
 function peerIp(field: string): string {
   if (field.startsWith('[')) {
     const end = field.indexOf(']');
@@ -190,6 +203,7 @@ export async function snapshot() {
   const pid = readPid();
   const running = pid !== null && alive(pid);
   const mining = await minerSnapshot();
+  const hash = hashReader.read();
   const base = {
     pid: running ? pid : null,
     running,
@@ -198,6 +212,9 @@ export async function snapshot() {
     minerCount: mining.count,
     bridgeListening: mining.listening,
     miners: mining.miners,
+    hashrate: hash.hashrate,
+    workers: hash.workers,
+    blockHits: hash.blockHits,
     dataDir: DATA,
   };
 
